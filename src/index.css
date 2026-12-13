@@ -1,0 +1,180 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --canvas-bg: #eef4f7;
+    --navy-ink: #123249;
+    --navy-sub: #c0e4ec;
+    --teal-accent: #0c726a;
+    --teal-hover: #095a54;
+    --slate-muted: #607585;
+    --border-hairline: #dce5ec;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    background-color: var(--canvas-bg);
+    color: var(--navy-ink);
+  }
+
+  code, pre, .font-mono {
+    font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+}
+
+/* Official Vietnamese CV 5512 A4 Lesson Plan Paper Typography */
+.cv5512-paper {
+  font-family: 'Times New Roman', Times, Georgia, serif;
+  color: #111827;
+  line-height: 1.55;
+  font-size: 15.5px;
+}
+
+.cv5512-paper h1 {
+  font-size: 19px;
+  font-weight: 700;
+  text-transform: uppercase;
+  text-align: center;
+  margin-top: 0.75rem;
+  margin-bottom: 0.5rem;
+  color: #123249;
+  line-height: 1.35;
+}
+
+.cv5512-paper h2 {
+  font-size: 16.5px;
+  font-weight: 700;
+  margin-top: 1.25rem;
+  margin-bottom: 0.45rem;
+  color: #123249;
+  border-bottom: 1px solid #e2e8f0;
+  padding-bottom: 0.2rem;
+}
+
+.cv5512-paper h3 {
+  font-size: 15.5px;
+  font-weight: 700;
+  margin-top: 0.95rem;
+  margin-bottom: 0.35rem;
+  color: #1e293b;
+}
+
+.cv5512-paper h4 {
+  font-size: 15px;
+  font-weight: 700;
+  font-style: italic;
+  margin-top: 0.75rem;
+  margin-bottom: 0.25rem;
+  color: #1e293b;
+}
+
+.cv5512-paper p {
+  margin-top: 0.35rem;
+  margin-bottom: 0.5rem;
+  text-align: justify;
+}
+
+.cv5512-paper ul {
+  list-style-type: disc;
+  padding-left: 1.5rem;
+  margin-top: 0.25rem;
+  margin-bottom: 0.6rem;
+}
+
+.cv5512-paper ol {
+  list-style-type: decimal;
+  padding-left: 1.5rem;
+  margin-top: 0.25rem;
+  margin-bottom: 0.6rem;
+}
+
+.cv5512-paper li {
+  margin-bottom: 0.25rem;
+}
+
+.cv5512-paper table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 0.75rem;
+  margin-bottom: 1rem;
+  font-size: 14.5px;
+}
+
+.cv5512-paper thead th {
+  background-color: #f1f6f9;
+  color: #123249;
+  font-weight: 700;
+  text-align: left;
+  border: 1px solid #94a3b8;
+  padding: 0.5rem 0.65rem;
+  vertical-align: top;
+}
+
+.cv5512-paper tbody td {
+  border: 1px solid #94a3b8;
+  padding: 0.5rem 0.65rem;
+  vertical-align: top;
+}
+
+.cv5512-paper blockquote {
+  margin: 0.75rem 0;
+  padding: 0.65rem 0.9rem;
+  background-color: #f4faf9;
+  border: 1px solid #cde5e2;
+  border-radius: 6px;
+  color: #123249;
+}
+
+.cv5512-paper strong {
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.cv5512-paper hr {
+  border: 0;
+  border-top: 1px solid #cbd5e1;
+  margin: 1rem 0;
+}
+
+/* Subtle custom scrollbars for panels */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #c7d6e2;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #9fb7c9;
+}
+
+/* Clean official A4 print layout */
+@media print {
+  body {
+    background: #ffffff !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only-sheet {
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+  }
+
+  @page {
+    size: A4 portrait;
+    margin: 20mm 15mm 20mm 25mm;
+  }
+}

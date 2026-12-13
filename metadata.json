@@ -1,0 +1,6 @@
+{
+  "name": "Trợ lý giáo án Tin học THCS",
+  "description": "Trợ lí soạn kế hoạch bài dạy môn Tin học THCS theo CV 5512, tích hợp Năng lực số (NLS) và An toàn mạng (ATM) toàn diện, hỗ trợ tải và tích hợp giáo án Word chuẩn.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
