@@ -1,5 +1,6 @@
 import "dotenv/config";
-import express, { Request, Response } from "express";
+import express from "express";
+import type { Request, Response } from "express";
 import path from "path";
 import { fileURLToPath } from "url";
 import { GoogleGenAI, Type } from "@google/genai";
@@ -34,6 +35,8 @@ function isTransientOverload(err: unknown): boolean {
     raw.includes("UNAVAILABLE") ||
     raw.includes("high demand") ||
     raw.includes("overloaded") ||
+    raw.includes("429") ||
+    raw.includes("RESOURCE_EXHAUSTED") ||
     raw.includes("500") ||
     raw.includes("INTERNAL") ||
     raw.includes("ECONNRESET") ||
@@ -475,6 +478,13 @@ Hãy chọn ra:
       const formatted = formatGeminiError(err);
       res.status(formatted.status).json({ error: formatted.message });
     }
+  });
+
+  // Catch-all JSON 404 for unknown /api routes
+  app.all("/api/*", (_req: Request, res: Response) => {
+    res.status(404).json({
+      error: "Đường dẫn API không tồn tại trên máy chủ (404).",
+    });
   });
 
   // Vite middleware in development, static files in production

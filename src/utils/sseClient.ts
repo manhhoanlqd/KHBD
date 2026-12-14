@@ -23,7 +23,10 @@ export async function streamLessonApi(
     });
 
     if (!response.ok) {
-      let errMsg = `Lỗi máy chủ (${response.status})`;
+      let errMsg =
+        response.status === 404
+          ? "Không tìm thấy dịch vụ máy chủ (404). Vui lòng tải lại trang hoặc nhấn Thử lại sau vài giây."
+          : `Lỗi máy chủ (${response.status})`;
       try {
         const data = await response.json();
         if (data?.error) errMsg = data.error;

@@ -202,9 +202,21 @@ export const CreateLessonView: React.FC<CreateLessonViewProps> = ({
           availableAiCodes: validAi,
         }),
       });
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: {
+        error?: string;
+        nlsCodes?: string[];
+        atmCodes?: string[];
+        aiCodes?: string[];
+        pedagogicalTip?: string;
+      } = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        // Non-JSON response
+      }
       if (!res.ok) {
-        setError(data?.error || "Không thể gợi ý chỉ báo lúc này.");
+        setError(data?.error || `Không thể gợi ý chỉ báo lúc này (HTTP ${res.status}).`);
         return;
       }
       if (Array.isArray(data.nlsCodes)) {
