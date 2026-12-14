@@ -1,6 +1,7 @@
 import "dotenv/config";
 import express from "express";
 import type { Request, Response } from "express";
+import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { GoogleGenAI, Type } from "@google/genai";
@@ -487,8 +488,14 @@ Hãy chọn ra:
     });
   });
 
-  // Vite middleware in development, static files in production
-  if (process.env.NODE_ENV !== "production") {
+  // Vite middleware in development, static files in production / built preview
+  const distPath = path.resolve(__dirname, "dist");
+  const hasBuiltDist = fs.existsSync(path.join(distPath, "index.html"));
+  const useViteDev =
+    process.env.NODE_ENV === "development" ||
+    (process.env.NODE_ENV !== "production" && !hasBuiltDist);
+
+  if (useViteDev) {
     const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -496,14 +503,17 @@ Hãy chọn ra:
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.resolve(__dirname, "dist");
     app.use(express.static(distPath));
     app.get("*", (_req: Request, res: Response) => {
       res.sendFile(path.join(distPath, "index.html"));
     });
   }
 
-  const PORT = Number(process.env.PORT) || 3000;
+  const envPort = Number(process.env.PORT);
+  const nginxPort = Number(process.env.NGINX_PORT);
+  const defaultAppPort = Number(process.env.DEFAULT_APP_PORT) || 3000;
+  const PORT = envPort && envPort !== nginxPort ? envPort : defaultAppPort;
+
   app.listen(PORT, "0.0.0.0", () => {
     console.log(`Server running on http://0.0.0.0:${PORT}`);
   });

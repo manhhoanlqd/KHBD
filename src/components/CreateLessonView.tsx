@@ -13,7 +13,7 @@ import {
   SavedLessonPlan,
   TextbookSeries,
 } from "../types/lesson";
-import { streamLessonApi } from "../utils/sseClient";
+import { resolveApiUrl, streamLessonApi } from "../utils/sseClient";
 import { DocumentPreviewPane } from "./DocumentPreviewPane";
 import { IndicatorSelector } from "./IndicatorSelector";
 
@@ -190,7 +190,7 @@ export const CreateLessonView: React.FC<CreateLessonViewProps> = ({
     );
 
     try {
-      const res = await fetch("/api/lesson-plan/suggest-indicators", {
+      const res = await fetch(resolveApiUrl("/api/lesson-plan/suggest-indicators"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

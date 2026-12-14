@@ -5,6 +5,13 @@ export interface StreamCallbacks {
   onError: (message: string) => void;
 }
 
+export function resolveApiUrl(endpoint: string): string {
+  const cleanPath = endpoint.replace(/^\/+/, "");
+  const baseDir =
+    window.location.origin + window.location.pathname.replace(/[^/]*$/, "");
+  return new URL(cleanPath, baseDir).toString();
+}
+
 /**
  * Đọc luồng Server-Sent Events (SSE) từ các API tạo/tích hợp giáo án trên server.
  */
@@ -15,7 +22,8 @@ export async function streamLessonApi(
   signal?: AbortSignal
 ): Promise<void> {
   try {
-    const response = await fetch(endpoint, {
+    const targetUrl = resolveApiUrl(endpoint);
+    const response = await fetch(targetUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -23,15 +31,19 @@ export async function streamLessonApi(
     });
 
     if (!response.ok) {
-      let errMsg =
-        response.status === 404
-          ? "Không tìm thấy dịch vụ máy chủ (404). Vui lòng tải lại trang hoặc nhấn Thử lại sau vài giây."
-          : `Lỗi máy chủ (${response.status})`;
+      let errMsg = `Lỗi máy chủ (${response.status})`;
+      let hasJsonError = false;
       try {
         const data = await response.json();
-        if (data?.error) errMsg = data.error;
+        if (data?.error) {
+          errMsg = data.error;
+          hasJsonError = true;
+        }
       } catch {
         // Ignore JSON parse error
+      }
+      if (response.status === 404 && !hasJsonError) {
+        errMsg = `Không kết nối được API máy chủ (${response.url || targetUrl} · HTTP 404). Máy chủ backend chưa chạy tại địa chỉ này — nếu thầy/cô đang mở bản chia sẻ tĩnh, hãy chạy trực tiếp trong bản xem trước hoặc xuất bản kèm máy chủ Node.`;
       }
       callbacks.onError(errMsg);
       return;
