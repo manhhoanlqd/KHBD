@@ -34,10 +34,8 @@ export default function App() {
   );
   const [preselectedLesson, setPreselectedLesson] =
     useState<CurriculumLesson | null>(null);
-  const [openedSavedContent, setOpenedSavedContent] = useState<{
-    title: string;
-    content: string;
-  } | null>(null);
+  const [openedSavedLesson, setOpenedSavedLesson] =
+    useState<SavedLessonPlan | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [downloadingTemplate, setDownloadingTemplate] = useState(false);
 
@@ -82,7 +80,7 @@ export default function App() {
   };
 
   const handleOpenSavedLesson = (lesson: SavedLessonPlan) => {
-    setOpenedSavedContent({ title: lesson.title, content: lesson.content });
+    setOpenedSavedLesson(lesson);
     setActiveTab("create");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -93,9 +91,11 @@ export default function App() {
     try {
       await exportLessonPlanToDocx(
         SAMPLE_GENERATED_LESSON,
-        "Mau_KHBD_CV5512_TinHoc6_Bai9_NLS_ATM"
+        "Mau_KHBD_CV5512_TinHoc6_Bai9_NLS_ATM_AI"
       );
       showToast("Đã tải về giáo án mẫu Word (.docx) chuẩn CV 5512.");
+    } catch {
+      showToast("Không thể tải tệp Word mẫu. Vui lòng thử lại.");
     } finally {
       setDownloadingTemplate(false);
     }
@@ -218,8 +218,8 @@ export default function App() {
             preselectedLesson={preselectedLesson}
             onConsumePreselected={() => setPreselectedLesson(null)}
             onSaveLesson={handleSaveLesson}
-            externalContent={openedSavedContent}
-            onConsumeExternalContent={() => setOpenedSavedContent(null)}
+            externalLesson={openedSavedLesson}
+            onConsumeExternalLesson={() => setOpenedSavedLesson(null)}
           />
         </div>
 

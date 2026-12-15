@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import ReactMarkdown from "react-markdown";
+import React, { useMemo, useState } from "react";
+import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
   AlertCircle,
@@ -32,6 +32,37 @@ interface DocumentPreviewPaneProps {
   emptySubtitle?: string;
 }
 
+/**
+ * Safely convert literal `<br>` / `<br/>` tokens in Markdown text nodes into React `<br />` elements
+ * without enabling raw HTML injection.
+ */
+function renderWithLineBreaks(node: React.ReactNode): React.ReactNode {
+  if (typeof node === "string") {
+    if (!/<br\s*\/?>/i.test(node)) return node;
+    const parts = node.split(/<br\s*\/?>/i);
+    return parts.map((part, idx) => (
+      <React.Fragment key={idx}>
+        {idx > 0 && <br />}
+        {part}
+      </React.Fragment>
+    ));
+  }
+
+  if (Array.isArray(node)) {
+    return node.map((child, idx) => (
+      <React.Fragment key={idx}>{renderWithLineBreaks(child)}</React.Fragment>
+    ));
+  }
+
+  if (React.isValidElement<{ children?: React.ReactNode }>(node) && node.props.children) {
+    return React.cloneElement(node, {
+      children: renderWithLineBreaks(node.props.children),
+    });
+  }
+
+  return node;
+}
+
 export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
   content,
   onContentChange,
@@ -49,6 +80,7 @@ export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
   const [viewMode, setViewMode] = useState<"preview" | "edit">("preview");
   const [copied, setCopied] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const hasContent = content.trim().length > 0;
   const wordCount = hasContent
@@ -58,22 +90,53 @@ export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
         .filter(Boolean).length
     : 0;
 
+  const markdownComponents = useMemo<Components>(
+    () => ({
+      td: ({ children, ...props }) => <td {...props}>{renderWithLineBreaks(children)}</td>,
+      th: ({ children, ...props }) => <th {...props}>{renderWithLineBreaks(children)}</th>,
+      p: ({ children, ...props }) => <p {...props}>{renderWithLineBreaks(children)}</p>,
+      li: ({ children, ...props }) => <li {...props}>{renderWithLineBreaks(children)}</li>,
+    }),
+    []
+  );
+
   const handleCopy = async () => {
     if (!hasContent) return;
+    setActionError(null);
     try {
       await navigator.clipboard.writeText(content);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      // Fallback ignored
+      try {
+        const textarea = document.createElement("textarea");
+        textarea.value = content;
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand("copy");
+        document.body.removeChild(textarea);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      } catch {
+        setActionError("Trình duyệt không cho phép sao chép tự động. Thầy/cô có thể chuyển sang tab Chỉnh sửa để chọn và sao chép.");
+      }
     }
   };
 
   const handleExportDocx = async () => {
     if (!hasContent || exporting) return;
     setExporting(true);
+    setActionError(null);
     try {
       await exportLessonPlanToDocx(content, title || "Ke_hoach_bai_day_CV5512");
+    } catch (err) {
+      setActionError(
+        err instanceof Error
+          ? `Không thể xuất tệp Word: ${err.message}`
+          : "Không thể xuất tệp Word (.docx). Vui lòng thử lại."
+      );
     } finally {
       setExporting(false);
     }
@@ -84,6 +147,8 @@ export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
     setViewMode("preview");
     setTimeout(() => window.print(), 100);
   };
+
+  const combinedError = error || actionError;
 
   return (
     <section className="flex flex-col bg-white border border-[#dce5ec] rounded-xl overflow-hidden min-h-[680px]">
@@ -210,7 +275,7 @@ export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
         <div className="no-print px-4 py-2 bg-[#edf7f6] border-b border-[#cde5e2] flex items-center justify-between gap-3">
           <span className="text-xs font-medium text-[#0c726a]">
             {statusMessage ||
-              "Đang biên soạn Kế hoạch bài dạy chuẩn CV 5512 tích hợp NLS & ATM..."}
+              "Đang biên soạn Kế hoạch bài dạy chuẩn CV 5512 tích hợp NLS, ATM & NL AI..."}
           </span>
           <div className="w-28 h-1.5 bg-[#cde5e2] rounded-full overflow-hidden shrink-0">
             <div className="h-full w-1/2 bg-[#0c726a] rounded-full animate-pulse" />
@@ -219,16 +284,16 @@ export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
       )}
 
       {/* Error Message */}
-      {error && (
+      {combinedError && (
         <div className="no-print m-4 p-3.5 bg-red-50 border border-red-200 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm text-red-800">
           <div className="flex items-start gap-2.5">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
             <div>
               <p className="font-semibold text-red-900">Không thể hoàn tất yêu cầu</p>
-              <p className="text-xs text-red-700 mt-0.5 leading-relaxed">{error}</p>
+              <p className="text-xs text-red-700 mt-0.5 leading-relaxed">{combinedError}</p>
             </div>
           </div>
-          {onRetry && (
+          {error && onRetry && (
             <button
               type="button"
               onClick={onRetry}
@@ -253,7 +318,7 @@ export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
             </h3>
             <p className="text-sm text-[#607585] mt-2 leading-relaxed">
               {emptySubtitle ||
-                "Chọn bộ sách, khối lớp, bài học cùng các chỉ báo NLS & ATM ở bảng bên trái rồi nhấn tạo để xem ngay bản giáo án khổ A4 và tải về file Word (.docx)."}
+                "Chọn bộ sách, khối lớp, bài học cùng các chỉ báo NLS, ATM & NL AI ở bảng bên trái rồi nhấn tạo để xem ngay bản giáo án khổ A4 và tải về file Word (.docx)."}
             </p>
 
             <div className="mt-6 pt-5 border-t border-[#e6edf2] grid grid-cols-1 sm:grid-cols-2 gap-3 text-left text-xs text-[#607585]">
@@ -264,9 +329,9 @@ export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
                 </p>
               </div>
               <div className="p-3 rounded-lg bg-[#f7fafc] border border-[#e6edf2]">
-                <p className="font-semibold text-[#123249]">Tích hợp NLS & ATM chính xác</p>
+                <p className="font-semibold text-[#123249]">Tích hợp NLS, ATM & NL AI</p>
                 <p className="mt-1">
-                  Gắn đúng mã TC1 (Lớp 6–7) hoặc TC2 (Lớp 8–9) theo TT 02/2025 và tình huống ATM thực tế.
+                  Gắn đúng mã TC1/TC2 (TT 02/2025), NL AI (QĐ 2422) và tình huống ATM thực tế.
                 </p>
               </div>
               <div className="p-3 rounded-lg bg-[#f7fafc] border border-[#e6edf2]">
@@ -316,7 +381,12 @@ export const DocumentPreviewPane: React.FC<DocumentPreviewPaneProps> = ({
           </div>
         ) : (
           <article className="print-only-sheet max-w-[820px] mx-auto bg-white border border-[#dce5ec] rounded-lg shadow-xs px-6 py-8 sm:px-12 sm:py-11 cv5512-paper">
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown>
+            <ReactMarkdown
+              remarkPlugins={[remarkGfm]}
+              components={markdownComponents}
+            >
+              {content}
+            </ReactMarkdown>
           </article>
         )}
       </div>

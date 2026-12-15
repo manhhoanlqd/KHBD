@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { FileUp, Layers, Sparkles, UploadCloud, X } from "lucide-react";
 import { TEXTBOOK_SERIES } from "../data/curriculum";
 import {
@@ -47,6 +47,12 @@ export const IntegrateLessonView: React.FC<IntegrateLessonViewProps> = ({
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
 
   const handleFile = async (file: File) => {
     setUploadError(null);
@@ -490,7 +496,7 @@ export const IntegrateLessonView: React.FC<IntegrateLessonViewProps> = ({
           setResultContent(val);
           setIsSaved(false);
         }}
-        title={`KHBD_TichHop_NLS_ATM_Lop${grade}`}
+        title={`KHBD_TichHop_NLS_ATM_AI_Lop${grade}`}
         isStreaming={isStreaming}
         statusMessage={statusMessage}
         onStopStreaming={handleStop}

@@ -12,6 +12,47 @@ export function resolveApiUrl(endpoint: string): string {
   return new URL(cleanPath, baseDir).toString();
 }
 
+function processSseFrame(
+  rawPart: string,
+  callbacks: StreamCallbacks
+): "continue" | "stop" {
+  const lines = rawPart
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l.startsWith("data:"));
+
+  for (const line of lines) {
+    const jsonText = line.slice(5).trim();
+    if (!jsonText) continue;
+
+    try {
+      const parsed = JSON.parse(jsonText) as {
+        text?: string;
+        status?: string;
+        done?: boolean;
+        error?: string;
+      };
+      if (parsed.error) {
+        callbacks.onError(parsed.error);
+        return "stop";
+      }
+      if (parsed.status) {
+        callbacks.onStatus?.(parsed.status);
+      }
+      if (parsed.text) {
+        callbacks.onChunk(parsed.text);
+      }
+      if (parsed.done) {
+        callbacks.onDone();
+        return "stop";
+      }
+    } catch {
+      // Skip malformed partial frame
+    }
+  }
+  return "continue";
+}
+
 /**
  * Đọc luồng Server-Sent Events (SSE) từ các API tạo/tích hợp giáo án trên server.
  */
@@ -49,6 +90,14 @@ export async function streamLessonApi(
       return;
     }
 
+    const contentType = response.headers.get("content-type") || "";
+    if (contentType.includes("text/html")) {
+      callbacks.onError(
+        `Máy chủ trả về trang HTML thay vì luồng API (${response.url || targetUrl}). Vui lòng kiểm tra cấu hình triển khai API trên máy chủ.`
+      );
+      return;
+    }
+
     if (!response.body) {
       callbacks.onError("Không nhận được luồng dữ liệu phản hồi từ máy chủ.");
       return;
@@ -62,40 +111,22 @@ export async function streamLessonApi(
       const { value, done } = await reader.read();
       if (done) break;
 
-      buffer += decoder.decode(value, { stream: true });
+      buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
       const parts = buffer.split("\n\n");
       buffer = parts.pop() ?? "";
 
       for (const part of parts) {
-        const line = part.trim();
-        if (!line.startsWith("data:")) continue;
-        const jsonText = line.slice(5).trim();
-        if (!jsonText) continue;
-
-        try {
-          const parsed = JSON.parse(jsonText) as {
-            text?: string;
-            status?: string;
-            done?: boolean;
-            error?: string;
-          };
-          if (parsed.error) {
-            callbacks.onError(parsed.error);
-            return;
-          }
-          if (parsed.status) {
-            callbacks.onStatus?.(parsed.status);
-          }
-          if (parsed.text) {
-            callbacks.onChunk(parsed.text);
-          }
-          if (parsed.done) {
-            callbacks.onDone();
-            return;
-          }
-        } catch {
-          // Skip malformed partial frame
+        if (processSseFrame(part, callbacks) === "stop") {
+          return;
         }
+      }
+    }
+
+    // Flush any remaining buffered frame when stream ends without trailing blank line
+    buffer += decoder.decode().replace(/\r\n/g, "\n");
+    if (buffer.trim()) {
+      if (processSseFrame(buffer, callbacks) === "stop") {
+        return;
       }
     }
 

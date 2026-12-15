@@ -21,16 +21,16 @@ interface CreateLessonViewProps {
   preselectedLesson: CurriculumLesson | null;
   onConsumePreselected: () => void;
   onSaveLesson: (plan: Omit<SavedLessonPlan, "id" | "createdAt" | "updatedAt">) => void;
-  externalContent?: { title: string; content: string } | null;
-  onConsumeExternalContent?: () => void;
+  externalLesson?: SavedLessonPlan | null;
+  onConsumeExternalLesson?: () => void;
 }
 
 export const CreateLessonView: React.FC<CreateLessonViewProps> = ({
   preselectedLesson,
   onConsumePreselected,
   onSaveLesson,
-  externalContent,
-  onConsumeExternalContent,
+  externalLesson,
+  onConsumeExternalLesson,
 }) => {
   const [textbook, setTextbook] = useState<TextbookSeries>(
     "Kết nối tri thức với cuộc sống"
@@ -110,14 +110,37 @@ export const CreateLessonView: React.FC<CreateLessonViewProps> = ({
     onConsumePreselected();
   }, [preselectedLesson, onConsumePreselected]);
 
+  // Abort any in-flight stream on unmount
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
+
   // Handle opening a saved lesson from Library
   useEffect(() => {
-    if (!externalContent) return;
-    setGeneratedContent(externalContent.content);
+    if (!externalLesson) return;
+    setGrade(externalLesson.grade);
+    setTextbook(externalLesson.textbook);
+    setPeriods(externalLesson.periods || 2);
+    setUseCustomTitle(true);
+    setCustomTitle(externalLesson.title);
+    setCustomTopic(externalLesson.topic || "");
+    setSelectedNlsCodes(externalLesson.nlsCodes || []);
+    setSelectedAtmCodes(externalLesson.atmCodes || []);
+    setSelectedAiCodes(externalLesson.aiCodes || []);
+    if (externalLesson.schoolName !== undefined) {
+      setSchoolName(externalLesson.schoolName);
+    }
+    if (externalLesson.teacherName !== undefined) {
+      setTeacherName(externalLesson.teacherName);
+    }
+    setGeneratedContent(externalLesson.content);
     setIsSaved(true);
     setError(null);
-    onConsumeExternalContent?.();
-  }, [externalContent, onConsumeExternalContent]);
+    setAiTip(null);
+    onConsumeExternalLesson?.();
+  }, [externalLesson, onConsumeExternalLesson]);
 
   const handleGradeChange = (newGrade: GradeLevel) => {
     setGrade(newGrade);

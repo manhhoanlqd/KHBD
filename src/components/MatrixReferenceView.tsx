@@ -473,6 +473,13 @@ export const MatrixReferenceView: React.FC<MatrixReferenceViewProps> = ({
                     </td>
                   </tr>
                 ))}
+                {filteredNls.length === 0 && (
+                  <tr>
+                    <td colSpan={4} className="py-10 text-center text-sm text-[#607585]">
+                      Không tìm thấy chỉ báo NLS phù hợp với bộ lọc hiện tại.
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
@@ -508,6 +515,11 @@ export const MatrixReferenceView: React.FC<MatrixReferenceViewProps> = ({
               </div>
             </div>
           ))}
+          {filteredAtm.length === 0 && (
+            <div className="md:col-span-2 bg-white border border-[#dce5ec] rounded-xl py-10 px-4 text-center text-sm text-[#607585]">
+              Không tìm thấy nội dung An toàn mạng phù hợp với từ khóa "{searchQuery}".
+            </div>
+          )}
         </div>
       )}
     </div>

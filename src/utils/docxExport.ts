@@ -25,11 +25,11 @@ interface InlineSegment {
 }
 
 /**
- * Parse inline markdown formatting (**bold**, *italic*, `code`) into clean Word TextRuns.
+ * Parse inline markdown formatting (***bold italic***, **bold**, *italic*, `code`) into clean Word TextRuns.
  */
 function parseInlineRuns(line: string, baseBold = false, baseItalic = false): TextRun[] {
   const segments: InlineSegment[] = [];
-  const regex = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g;
+  const regex = /(\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g;
   let lastIndex = 0;
   let match: RegExpExecArray | null;
 
@@ -38,7 +38,9 @@ function parseInlineRuns(line: string, baseBold = false, baseItalic = false): Te
       segments.push({ text: line.slice(lastIndex, match.index) });
     }
     const token = match[0];
-    if (token.startsWith("**") && token.endsWith("**")) {
+    if (token.startsWith("***") && token.endsWith("***")) {
+      segments.push({ text: token.slice(3, -3), bold: true, italic: true });
+    } else if (token.startsWith("**") && token.endsWith("**")) {
       segments.push({ text: token.slice(2, -2), bold: true });
     } else if (token.startsWith("*") && token.endsWith("*")) {
       segments.push({ text: token.slice(1, -1), italic: true });
@@ -85,6 +87,22 @@ function parseInlineRuns(line: string, baseBold = false, baseItalic = false): Te
   });
 }
 
+function parseLineWithBreaks(
+  line: string,
+  baseBold = false,
+  baseItalic = false
+): TextRun[] {
+  const parts = line.split(/<br\s*\/?>/i);
+  const runs: TextRun[] = [];
+  parts.forEach((part, idx) => {
+    if (idx > 0) {
+      runs.push(new TextRun({ break: 1 }));
+    }
+    runs.push(...parseInlineRuns(part.trim(), baseBold, baseItalic));
+  });
+  return runs;
+}
+
 function isTableSeparator(line: string): boolean {
   const trimmed = line.trim();
   return /^\|?(\s*:?-+:?\s*\|)+\s*:?-+:?\s*\|?$/.test(trimmed);
@@ -97,9 +115,16 @@ function splitTableCells(line: string): string[] {
 
 function buildWordTable(lines: string[]): Table {
   const dataLines = lines.filter((l) => !isTableSeparator(l));
-  const rows = dataLines.map((rowLine, rowIndex) => {
-    const cells = splitTableCells(rowLine);
+  const parsedRows = dataLines.map((rowLine) => splitTableCells(rowLine));
+  const maxCols = Math.max(1, ...parsedRows.map((r) => r.length));
+
+  const rows = parsedRows.map((rawCells, rowIndex) => {
+    const cells: string[] =
+      rawCells.length < maxCols
+        ? [...rawCells, ...Array<string>(maxCols - rawCells.length).fill("")]
+        : rawCells.slice(0, maxCols);
     const isHeader = rowIndex === 0;
+
     return new TableRow({
       tableHeader: isHeader,
       children: cells.map((cellText) => {
@@ -265,7 +290,7 @@ function markdownToDocxChildren(markdown: string): Array<Paragraph | Table> {
             color: "auto",
             fill: "F1F8F7",
           },
-          children: parseInlineRuns(line.slice(2).trim()),
+          children: parseLineWithBreaks(line.slice(2).trim()),
         })
       );
       i++;
@@ -287,7 +312,7 @@ function markdownToDocxChildren(markdown: string): Array<Paragraph | Table> {
               font: FONT_NAME,
               size: BODY_SIZE,
             }),
-            ...parseInlineRuns(bulletMatch[2].trim()),
+            ...parseLineWithBreaks(bulletMatch[2].trim()),
           ],
         })
       );
@@ -311,7 +336,7 @@ function markdownToDocxChildren(markdown: string): Array<Paragraph | Table> {
               size: BODY_SIZE,
               bold: true,
             }),
-            ...parseInlineRuns(orderedMatch[3].trim()),
+            ...parseLineWithBreaks(orderedMatch[3].trim()),
           ],
         })
       );
@@ -324,17 +349,21 @@ function markdownToDocxChildren(markdown: string): Array<Paragraph | Table> {
       new Paragraph({
         alignment: AlignmentType.JUSTIFIED,
         spacing: { before: 40, after: 80, line: 276 },
-        children: parseInlineRuns(line),
+        children: parseLineWithBreaks(line),
       })
     );
     i++;
+  }
+
+  if (children.length === 0) {
+    children.push(new Paragraph({ children: [] }));
   }
 
   return children;
 }
 
 function sanitizeFileName(name: string): string {
-  return name
+  const cleaned = name
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/đ/g, "d")
@@ -342,6 +371,7 @@ function sanitizeFileName(name: string): string {
     .replace(/[^a-zA-Z0-9_-]+/g, "_")
     .replace(/^_+|_+$/g, "")
     .slice(0, 80);
+  return cleaned || "Ke_hoach_bai_day_CV5512";
 }
 
 /**
@@ -355,8 +385,9 @@ export async function exportLessonPlanToDocx(
 
   const doc = new Document({
     creator: "Trợ lý giáo án Tin học THCS",
-    title: fileTitle,
-    description: "Kế hoạch bài dạy Tin học THCS theo CV 5512, tích hợp NLS và ATM",
+    title: fileTitle || "Ke_hoach_bai_day_CV5512",
+    description:
+      "Kế hoạch bài dạy Tin học THCS theo CV 5512, tích hợp NLS (TT 02/2025), ATM (QĐ 830) và NL AI (QĐ 2422)",
     sections: [
       {
         properties: {
@@ -382,7 +413,7 @@ export async function exportLessonPlanToDocx(
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `${sanitizeFileName(fileTitle || "Ke_hoach_bai_day_CV5512")}.docx`;
+  a.download = `${sanitizeFileName(fileTitle)}.docx`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

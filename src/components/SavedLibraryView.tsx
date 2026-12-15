@@ -19,6 +19,7 @@ export const SavedLibraryView: React.FC<SavedLibraryViewProps> = ({
   const [search, setSearch] = useState("");
   const [gradeFilter, setGradeFilter] = useState<GradeLevel | 0>(0);
   const [exportingId, setExportingId] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -35,11 +36,14 @@ export const SavedLibraryView: React.FC<SavedLibraryViewProps> = ({
 
   const handleDownload = async (lesson: SavedLessonPlan) => {
     setExportingId(lesson.id);
+    setExportError(null);
     try {
       await exportLessonPlanToDocx(
         lesson.content,
         `KHBD_TinHoc${lesson.grade}_${lesson.title}`
       );
+    } catch {
+      setExportError("Không thể xuất tệp Word (.docx). Vui lòng thử lại.");
     } finally {
       setExportingId(null);
     }
@@ -88,6 +92,12 @@ export const SavedLibraryView: React.FC<SavedLibraryViewProps> = ({
           </div>
         </div>
       </div>
+
+      {exportError && (
+        <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-800 font-medium">
+          {exportError}
+        </div>
+      )}
 
       {/* Empty State or List */}
       {lessons.length === 0 ? (
